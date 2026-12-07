@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="manifest" href="manifest.json">
+
+    <title>College Attendance App</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f4f6f9;
+        }
+
+        h1 {
+            color: #174a8b;
+            text-align: center;
+        }
+
+        input,
+        button,
+        select {
+            padding: 10px;
+            margin: 5px;
+        }
+
+        button {
+            background: #174a8b;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            margin-top: 20px;
+        }
+
+        table {
+            border-collapse: collapse;
+            background: white;
+            min-width: 100%;
+        }
+
+        th,
+        td {
+            border: 1px solid #ccc;
+            padding: 10px;
+            text-align: center;
+        }
+
+        th {
+            background: #174a8b;
+            color: white;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>College Attendance Sheet</h1>
+
+    <h3>Select Month</h3>
+    <input type="month" id="monthPicker">
+
+    <h3>Add Student</h3>
+
+    <input type="text" id="roll" placeholder="Roll Number">
+
+    <input type="text" id="name" placeholder="Student Name">
+
+    <button onclick="addstudent()">Add Student</button>
+
+    <div class="table-container">
+        <table>
+            <thead id="tableHead"></thead>
+            <tbody id="attendance"></tbody>
+        </table>
+    </div>
+
+    <script>
+
+        // Save student data
+        let students = JSON.parse(
+            localStorage.getItem("students") || "[]"
+        );
+
+        // Select current month
+        let today = new Date();
+
+        let monthPicker = document.getElementById("monthPicker");
+
+        monthPicker.value =
+            today.getFullYear() + "-" +
+            String(today.getMonth() + 1).padStart(2, "0");
+
+        monthPicker.addEventListener("change", showAttendance);
+
+        // Add new student
+        function addstudent() {
+
+            let roll = document.getElementById("roll").value.trim();
+            let name = document.getElementById("name").value.trim();
+
+            if (roll === "" || name === "") {
+                alert("Enter Roll Number and Student Name");
+                return;
+            }
+
+            if (students.some(s => s.roll === roll)) {
+                alert("Roll Number already exists");
+                return;
+            }
+
+            students.push({
+                roll: roll,
+                name: name,
+                attendance: {}
+            });
+
+            saveData();
+
+            document.getElementById("roll").value = "";
+            document.getElementById("name").value = "";
+
+            showAttendance();
+        }
+
+        // Show attendance
+        function showAttendance() {
+
+            let selectedMonth = monthPicker.value;
+
+            if (!selectedMonth) return;
+
+            let parts = selectedMonth.split("-");
+
+            let year = Number(parts[0]);
+            let month = Number(parts[1]);
+
+            // Calculate days automatically
+            let totalDays = new Date(year, month, 0).getDate();
+
+            let head = `
+                <tr>
+                    <th>Roll No.</th>
+                    <th>Student Name</th>
+            `;
+
+            for (let day = 1; day <= totalDays; day++) {
+                head += `<th>${day}</th>`;
+            }
+
+            head += `
+                <th>Present</th>
+                <th>Absent</th>
+                <th>Percentage</th>
+                </tr>
+            `;
+
+            document.getElementById("tableHead").innerHTML = head;
+
+            let body = "";
+
+            students.forEach((student, index) => {
+
+                let present = 0;
+                let absent = 0;
+
+                let row = `
+                    <tr>
+                        <td>${student.roll}</td>
+                        <td>${student.name}</td>
+                `;
+
+                for (let day = 1; day <= totalDays; day++) {
+
+                    let date = selectedMonth + "-" +
+                        String(day).padStart(2, "0");
+
+                    let status = student.attendance[date] || "";
+
+                    if (status === "P") present++;
+                    if (status === "A") absent++;
+
+                    row += `
+                        <td>
+                            <select
+                            onchange="markAttendance(${index}, '${date}', this.value)">
+
+                                <option value="" ${status === "" ? "selected" : ""}>-</option>
+
+                                <option value="P" ${status === "P" ? "selected" : ""}>P</option>
+
+                                <option value="A" ${status === "A" ? "selected" : ""}>A</option>
+
+                            </select>
+                        </td>
+                    `;
+                }
+
+                let marked = present + absent;
+
+                let percentage = marked > 0
+                    ? ((present / marked) * 100).toFixed(1)
+                    : 0;
+
+                row += `
+                    <td>${present}</td>
+                    <td>${absent}</td>
+                    <td>${percentage}%</td>
+                    </tr>
+                `;
+
+                body += row;
+            });
+
+            document.getElementById("attendance").innerHTML = body;
+        }
+
+        // Mark attendance
+        function markAttendance(index, date, value) {
+
+            students[index].attendance[date] = value;
+
+            saveData();
+            showAttendance();
+        }
+
+        // Save data in browser
+        function saveData() {
+
+            localStorage.setItem(
+                "students",
+                JSON.stringify(students)
+            );
+        }
+
+        // Display saved data
+        showAttendance();
+
+    </script>
+    <!-- Register Service Worker -->
+    <script>
+        if ("serviceWorker" in navigator) {
+
+            window.addEventListener("load", function () {
+
+                navigator.serviceWorker.register("./service-worker.js")
+                    .then(function () {
+                        console.log("Attendance App is Ready!");
+                    })
+                    .catch(function (error) {
+                        console.log("Service Worker Error:", error);
+                    });
+
+            });
+
+        }
+    </script>
+</body>
+
+</html>
